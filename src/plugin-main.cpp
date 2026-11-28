@@ -4,6 +4,8 @@
 #include "camera.hpp"
 #include "ptz-dock.hpp"
 
+#include <QtCore/QPointer>
+
 #include <vector>
 
 OBS_DECLARE_MODULE()
@@ -21,7 +23,9 @@ const char *obs_module_description(void)
 
 namespace {
 
-PtzDock *dock = nullptr;
+// OBS deletes the dock with the main window, before obs_module_unload.
+// A raw pointer would dangle and shutdown() would abort on quit.
+QPointer<PtzDock> dock;
 
 enum class Action { Hold, Home, Recall, Save };
 
@@ -110,10 +114,22 @@ void create_ui()
 	add_action("ptz_pro2.save_preset_3", "Hotkey.SavePreset3", Action::Save, 3);
 }
 
+void release_hotkeys()
+{
+	for (const Binding &binding : bindings)
+		obs_hotkey_unregister(binding.id);
+	bindings.clear();
+}
+
 void on_frontend_event(enum obs_frontend_event event, void *)
 {
-	if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING)
+	if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING) {
 		create_ui();
+	} else if (event == OBS_FRONTEND_EVENT_EXIT && dock) {
+		// Join the camera thread before Qt destroys the widget.
+		release_hotkeys();
+		dock->shutdown();
+	}
 }
 
 } /* namespace */
@@ -127,12 +143,11 @@ bool obs_module_load(void)
 void obs_module_unload(void)
 {
 	obs_frontend_remove_event_callback(on_frontend_event, nullptr);
-	for (const Binding &binding : bindings)
-		obs_hotkey_unregister(binding.id);
-	bindings.clear();
+	release_hotkeys();
+	// Normal quit already destroyed the dock. remove_dock deletes it only
+	// when the window is still up, such as a plugin unload while OBS runs.
 	if (!dock)
 		return;
 	dock->shutdown();
 	obs_frontend_remove_dock("obs-ptz-pro2-dock");
-	dock = nullptr;
 }

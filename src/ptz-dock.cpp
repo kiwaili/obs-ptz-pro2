@@ -60,10 +60,14 @@ PtzDock::~PtzDock()
 
 void PtzDock::shutdown()
 {
+	// UI thread only. Stop timers first so they cannot enqueue after the worker exits.
+	if (hold_timer_)
+		hold_timer_->stop();
+	if (zoom_timer_)
+		zoom_timer_->stop();
+
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		if (!running_ && !thread_.joinable())
-			return;
 		running_ = false;
 	}
 	cv_.notify_all();
