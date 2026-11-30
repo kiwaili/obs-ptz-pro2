@@ -26,6 +26,7 @@ public:
 	~PtzDock() override;
 
 	void shutdown();
+	static void set_persist_settings(bool enabled);
 
 	void set_hold(Hold hold, bool down);
 	void stop_all();
@@ -70,6 +71,7 @@ private:
 	void recompute_motion();
 	void enqueue(Command command);
 	void run();
+	void run_loop();
 	void apply(const Snapshot &snapshot);
 	void set_status(const QString &text);
 

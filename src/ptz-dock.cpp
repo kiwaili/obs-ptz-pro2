@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <utility>
 
 namespace {
@@ -64,7 +65,14 @@ int axis_step(int minimum, int maximum, int resolution)
 	return step < 1 ? 1 : step;
 }
 
+bool persist_settings = true;
+
 } /* namespace */
+
+void PtzDock::set_persist_settings(bool enabled)
+{
+	persist_settings = enabled;
+}
 
 PtzDock::PtzDock(QWidget *parent) : QWidget(parent)
 {
@@ -77,20 +85,29 @@ PtzDock::PtzDock(QWidget *parent) : QWidget(parent)
 PtzDock::~PtzDock()
 {
 	shutdown();
-	save_settings();
+	if (persist_settings)
+		save_settings();
 }
 
 void PtzDock::shutdown()
 {
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (!running_ && !thread_.joinable())
-			return;
-		running_ = false;
+	try {
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			if (!running_ && !thread_.joinable())
+				return;
+			running_ = false;
+		}
+		cv_.notify_all();
+		if (thread_.joinable())
+			thread_.join();
+	} catch (...) {
+		try {
+			if (thread_.joinable())
+				thread_.detach();
+		} catch (...) {
+		}
 	}
-	cv_.notify_all();
-	if (thread_.joinable())
-		thread_.join();
 }
 
 void PtzDock::build_ui()
@@ -493,6 +510,15 @@ void PtzDock::apply(const Snapshot &snapshot)
 }
 
 void PtzDock::run()
+{
+	try {
+		run_loop();
+	} catch (const std::exception &) {
+	} catch (...) {
+	}
+}
+
+void PtzDock::run_loop()
 {
 	using clock = std::chrono::steady_clock;
 	ptz::Camera camera;

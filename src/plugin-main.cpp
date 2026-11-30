@@ -4,6 +4,8 @@
 #include "camera.hpp"
 #include "ptz-dock.hpp"
 
+#include <QtCore/QPointer>
+
 #include <vector>
 
 OBS_DECLARE_MODULE()
@@ -21,7 +23,7 @@ const char *obs_module_description(void)
 
 namespace {
 
-PtzDock *dock = nullptr;
+QPointer<PtzDock> dock;
 
 enum class Action { Hold, Home, Recall, Save };
 
@@ -110,10 +112,32 @@ void create_ui()
 	add_action("ptz_pro2.save_preset_3", "Hotkey.SavePreset3", Action::Save, 3);
 }
 
+void destroy_ui(bool remove_from_frontend)
+{
+	for (const Binding &binding : bindings) {
+		if (binding.id != OBS_INVALID_HOTKEY_ID)
+			obs_hotkey_unregister(binding.id);
+	}
+	bindings.clear();
+	if (!dock)
+		return;
+
+	PtzDock *widget = dock.data();
+	widget->shutdown();
+	if (remove_from_frontend)
+		obs_frontend_remove_dock("obs-ptz-pro2-dock");
+	if (dock) {
+		widget->setParent(nullptr);
+		delete widget;
+	}
+}
+
 void on_frontend_event(enum obs_frontend_event event, void *)
 {
 	if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING)
 		create_ui();
+	else if (event == OBS_FRONTEND_EVENT_EXIT)
+		destroy_ui(true);
 }
 
 } /* namespace */
@@ -126,13 +150,8 @@ bool obs_module_load(void)
 
 void obs_module_unload(void)
 {
-	obs_frontend_remove_event_callback(on_frontend_event, nullptr);
-	for (const Binding &binding : bindings)
-		obs_hotkey_unregister(binding.id);
-	bindings.clear();
-	if (!dock)
-		return;
-	dock->shutdown();
-	obs_frontend_remove_dock("obs-ptz-pro2-dock");
-	dock = nullptr;
+	/* The frontend API is already gone by the time modules unload.
+	 * Exit handling removed the dock while that API was still alive. */
+	destroy_ui(false);
+	PtzDock::set_persist_settings(false);
 }
