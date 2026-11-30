@@ -6,12 +6,14 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QTimer>
+#include <QtGui/QFont>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
+#include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QVBoxLayout>
 
@@ -26,13 +28,33 @@ QString tr_key(const char *key)
 	return QString::fromUtf8(obs_module_text(key));
 }
 
+QLabel *section_label(const char *key)
+{
+	auto *label = new QLabel(tr_key(key));
+	QFont font = label->font();
+	font.setBold(true);
+	label->setFont(font);
+	label->setContentsMargins(0, 8, 0, 0);
+	return label;
+}
+
 QPushButton *pad_button(const QString &text)
 {
 	auto *button = new QPushButton(text);
 	button->setFocusPolicy(Qt::NoFocus);
-	button->setMinimumSize(52, 32);
+	button->setMinimumSize(64, 34);
+	button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	button->setAutoRepeat(false);
 	return button;
+}
+
+void add_pair(QVBoxLayout *layout, QPushButton *left, QPushButton *right)
+{
+	auto *row = new QHBoxLayout;
+	row->setSpacing(8);
+	row->addWidget(left, 1);
+	row->addWidget(right, 1);
+	layout->addLayout(row);
 }
 
 int axis_step(int minimum, int maximum, int resolution)
@@ -74,9 +96,10 @@ void PtzDock::shutdown()
 void PtzDock::build_ui()
 {
 	setObjectName("obs-ptz-pro2-dock");
+	setMinimumWidth(260);
 	auto *root = new QVBoxLayout(this);
-	root->setContentsMargins(8, 8, 8, 8);
-	root->setSpacing(6);
+	root->setContentsMargins(10, 10, 10, 10);
+	root->setSpacing(8);
 
 	status_ = new QLabel(tr_key("Status.Looking"));
 	status_->setWordWrap(true);
@@ -104,11 +127,15 @@ void PtzDock::build_ui()
 	speed_row_ = new QWidget;
 	auto *speed_layout = new QHBoxLayout(speed_row_);
 	speed_layout->setContentsMargins(0, 0, 0, 0);
-	speed_layout->addWidget(new QLabel(tr_key("Speed")));
+	speed_layout->setSpacing(8);
+	auto *speed_label = new QLabel(tr_key("Speed"));
+	speed_label->setToolTip(tr_key("Speed.Tip"));
+	speed_layout->addWidget(speed_label);
 	speed_ = new QSlider(Qt::Horizontal);
 	speed_->setRange(1, 10);
 	speed_->setValue(5);
 	speed_->setFocusPolicy(Qt::NoFocus);
+	speed_->setToolTip(tr_key("Speed.Tip"));
 	speed_layout->addWidget(speed_, 1);
 	controls->addWidget(speed_row_);
 	connect(speed_, &QSlider::valueChanged, this, [this](int value) {
@@ -120,13 +147,11 @@ void PtzDock::build_ui()
 	});
 	connect(speed_, &QSlider::sliderReleased, this, [this] { save_settings(); });
 
-	auto *invert_row = new QHBoxLayout;
+	controls->addWidget(section_label("Section.Move"));
 	invert_pan_ = new QCheckBox(tr_key("InvertPan"));
 	invert_tilt_ = new QCheckBox(tr_key("InvertTilt"));
-	invert_row->addWidget(invert_pan_);
-	invert_row->addWidget(invert_tilt_);
-	invert_row->addStretch(1);
-	controls->addLayout(invert_row);
+	controls->addWidget(invert_pan_);
+	controls->addWidget(invert_tilt_);
 	auto invert_changed = [this](bool) {
 		if (updating_)
 			return;
@@ -148,6 +173,11 @@ void PtzDock::build_ui()
 	auto *right = pad_button(tr_key("Right"));
 	auto *stop = pad_button(tr_key("Stop"));
 	auto *pad = new QGridLayout;
+	pad->setHorizontalSpacing(8);
+	pad->setVerticalSpacing(6);
+	pad->setColumnStretch(0, 1);
+	pad->setColumnStretch(1, 1);
+	pad->setColumnStretch(2, 1);
 	pad->addWidget(up, 0, 1);
 	pad->addWidget(left, 1, 0);
 	pad->addWidget(stop, 1, 1);
@@ -165,17 +195,16 @@ void PtzDock::build_ui()
 	bind_hold(right, Hold::Right);
 	connect(stop, &QPushButton::clicked, this, [this] { stop_all(); });
 
-	auto *zoom_row = new QHBoxLayout;
-	zoom_row->addWidget(new QLabel(tr_key("Zoom")));
+	controls->addWidget(section_label("Zoom"));
 	zoom_ = new QSlider(Qt::Horizontal);
 	zoom_->setRange(0, 1);
 	zoom_->setFocusPolicy(Qt::NoFocus);
-	zoom_row->addWidget(zoom_, 1);
+	controls->addWidget(zoom_);
 	auto *wide = pad_button(tr_key("ZoomOut"));
 	auto *tele = pad_button(tr_key("ZoomIn"));
-	zoom_row->addWidget(wide);
-	zoom_row->addWidget(tele);
-	controls->addLayout(zoom_row);
+	wide->setToolTip(tr_key("ZoomOut.Tip"));
+	tele->setToolTip(tr_key("ZoomIn.Tip"));
+	add_pair(controls, wide, tele);
 	bind_hold(wide, Hold::ZoomOut);
 	bind_hold(tele, Hold::ZoomIn);
 
@@ -190,15 +219,14 @@ void PtzDock::build_ui()
 		enqueue({CmdType::ZoomAbs, zoom_->value(), false});
 	});
 
-	auto *focus_row = new QHBoxLayout;
+	controls->addWidget(section_label("Section.Focus"));
 	autofocus_ = new QCheckBox(tr_key("Autofocus"));
+	controls->addWidget(autofocus_);
 	focus_near_ = pad_button(tr_key("FocusNear"));
 	focus_far_ = pad_button(tr_key("FocusFar"));
-	focus_row->addWidget(autofocus_);
-	focus_row->addWidget(focus_near_);
-	focus_row->addWidget(focus_far_);
-	focus_row->addStretch(1);
-	controls->addLayout(focus_row);
+	focus_near_->setToolTip(tr_key("FocusNear.Tip"));
+	focus_far_->setToolTip(tr_key("FocusFar.Tip"));
+	add_pair(controls, focus_near_, focus_far_);
 	bind_hold(focus_near_, Hold::FocusNear);
 	bind_hold(focus_far_, Hold::FocusFar);
 	connect(autofocus_, &QCheckBox::toggled, this, [this](bool enabled) {
@@ -209,41 +237,37 @@ void PtzDock::build_ui()
 		enqueue({CmdType::Autofocus, 0, enabled});
 	});
 
+	controls->addWidget(section_label("Section.Place"));
 	auto *home = new QPushButton(tr_key("Home"));
 	home->setFocusPolicy(Qt::NoFocus);
+	home->setMinimumHeight(34);
+	home->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	controls->addWidget(home);
 	connect(home, &QPushButton::clicked, this, [this] { this->home(); });
 
-	auto *preset_row = new QHBoxLayout;
-	preset_row->addWidget(new QLabel(tr_key("Presets")));
-	hold_timer_ = new QTimer(this);
-	hold_timer_->setSingleShot(true);
-	hold_timer_->setInterval(700);
-	connect(hold_timer_, &QTimer::timeout, this, [this] {
-		preset_held_ = true;
-		save_preset(pending_preset_);
-		set_status(tr_key("SavedPreset").arg(pending_preset_));
-	});
+	auto *presets = new QGridLayout;
+	presets->setHorizontalSpacing(8);
+	presets->setVerticalSpacing(6);
+	for (int column = 0; column < 3; column++)
+		presets->setColumnStretch(column, 1);
 	for (int index = 1; index <= 3; index++) {
-		auto *button = new QPushButton(QString::number(index));
-		button->setFocusPolicy(Qt::NoFocus);
-		button->setMinimumWidth(40);
-		preset_row->addWidget(button);
-		connect(button, &QPushButton::pressed, this, [this, index] {
-			pending_preset_ = index;
-			preset_held_ = false;
-			hold_timer_->start();
+		auto *recall = pad_button(QString::number(index));
+		recall->setToolTip(tr_key("PresetRecall.Tip").arg(index));
+		presets->addWidget(recall, 0, index - 1);
+		connect(recall, &QPushButton::clicked, this, [this, index] {
+			recall_preset(index);
+			set_status(tr_key("RecalledPreset").arg(index));
 		});
-		connect(button, &QPushButton::released, this, [this] {
-			hold_timer_->stop();
-			if (!preset_held_) {
-				recall_preset(pending_preset_);
-				set_status(tr_key("RecalledPreset").arg(pending_preset_));
-			}
+
+		auto *save = pad_button(tr_key("PresetSave"));
+		save->setToolTip(tr_key("PresetSave.Tip").arg(index));
+		presets->addWidget(save, 1, index - 1);
+		connect(save, &QPushButton::clicked, this, [this, index] {
+			save_preset(index);
+			set_status(tr_key("SavedPreset").arg(index));
 		});
 	}
-	preset_row->addStretch(1);
-	controls->addLayout(preset_row);
+	controls->addLayout(presets);
 
 	auto *hint = new QLabel(tr_key("PresetHint"));
 	hint->setWordWrap(true);

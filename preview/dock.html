@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PTZ Pro 2 dock</title>
+<style>
+  :root {
+    --grey1: #5b6273;
+    --grey3: #464b59;
+    --grey4: #3c404d;
+    --grey6: #272a33;
+    --grey7: #1d1f26;
+    --grey8: #13141a;
+    --blue2: #476bd7;
+    --white: #ffffff;
+    --white3: #d2d2d2;
+    --white4: #b4b4b4;
+    --white5: #969696;
+    --radius: 4px;
+    --font: "Segoe UI", "Helvetica Neue", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--grey8);
+    color: var(--white);
+    font-family: var(--font);
+    font-size: 13px;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 28px 16px 40px;
+  }
+
+  .note {
+    width: min(300px, 100%);
+    margin: 0;
+    color: var(--white5);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .dock {
+    width: 300px;
+    background: var(--grey6);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 4px 4px 4px 8px;
+    background: var(--grey4);
+    font-weight: 700;
+  }
+
+  .titlebar span { flex: 1; }
+
+  .title-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--white);
+    cursor: default;
+  }
+
+  .title-btn:hover { background: var(--grey3); }
+  .title-btn:active { background: var(--grey7); }
+
+  .body {
+    padding: 10px;
+  }
+
+  .status {
+    margin: 0 0 8px;
+    line-height: 1.35;
+  }
+
+  .cameras {
+    display: none;
+    width: 100%;
+    height: 28px;
+    margin: 0 0 8px;
+    padding: 0 28px 0 8px;
+    border: 1px solid var(--grey1);
+    border-radius: var(--radius);
+    background: var(--grey4) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%23ffffff' d='M1 1l5 5 5-5'/></svg>") right 8px center no-repeat;
+    color: var(--white);
+    font: inherit;
+    appearance: none;
+  }
+
+  .dock.show-cameras .cameras { display: block; }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .row.pair > .btn { flex: 1; }
+
+  .speed-label { flex: none; }
+
+  .section {
+    margin: 8px 0 0;
+    font-weight: 700;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+  .box {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 1.5px solid var(--grey1);
+    border-radius: 3px;
+    background: var(--grey7);
+  }
+
+  .check input:checked + .box {
+    border-color: var(--blue2);
+    background: var(--blue2) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='none' stroke='white' stroke-width='2' d='M3.5 8.2l3 3 6-6.5'/></svg>") center / 14px no-repeat;
+  }
+
+  .check input:focus-visible + .box { outline: 1px solid var(--blue2); outline-offset: 2px; }
+
+  .pad {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px 8px;
+  }
+
+  .pad .up { grid-column: 2; }
+  .pad .left { grid-column: 1; grid-row: 2; }
+  .pad .stop { grid-column: 2; grid-row: 2; }
+  .pad .right { grid-column: 3; grid-row: 2; }
+  .pad .down { grid-column: 2; grid-row: 3; }
+
+  .presets { grid-template-columns: 1fr 1fr 1fr; }
+
+  .btn {
+    min-width: 64px;
+    min-height: 34px;
+    padding: 4px 8px;
+    border: 1px solid var(--grey4);
+    border-radius: var(--radius);
+    background: var(--grey4);
+    color: var(--white);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .btn:hover { background: var(--grey3); border-color: var(--grey1); }
+  .btn:active, .btn.held { background: var(--grey7); border-color: var(--grey4); }
+  .btn:disabled {
+    background: var(--grey6);
+    border-color: var(--grey4);
+    color: var(--white5);
+    cursor: default;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type="range"]:focus-visible { outline: 1px solid var(--blue2); outline-offset: 2px; }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--blue2) var(--fill, 0%), var(--grey4) var(--fill, 0%));
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 10px;
+    margin-top: -3px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--white);
+  }
+
+  input[type="range"]:hover::-webkit-slider-thumb { background: var(--white4); }
+  input[type="range"]:active::-webkit-slider-thumb { background: var(--white3); }
+
+  input[type="range"]:disabled { cursor: default; }
+  input[type="range"]:disabled::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--grey4) var(--fill, 0%), var(--grey7) var(--fill, 0%));
+  }
+  input[type="range"]:disabled::-webkit-slider-thumb { background: var(--white5); }
+
+  .hint {
+    margin: 0;
+    line-height: 1.35;
+  }
+
+  .controls.is-off .check { color: var(--white5); cursor: default; }
+  .controls.is-off .box { border-color: var(--grey4); background: var(--grey6); }
+  .controls.is-off .check input:checked + .box {
+    background-color: var(--grey4);
+    border-color: var(--grey4);
+  }
+
+  .switcher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: min(300px, 100%);
+  }
+
+  .switcher button {
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--white5);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .switcher button[aria-pressed="true"] {
+    background: var(--grey4);
+    color: var(--white);
+  }
+</style>
+</head>
+<body>
+  <p class="note">Preview of the PTZ Pro 2 dock in OBS, Yami theme. This is the plugin panel, not a live camera.</p>
+
+  <section class="dock" id="dock" aria-label="PTZ Pro 2">
+    <div class="titlebar">
+      <span>PTZ Pro 2</span>
+      <button class="title-btn" type="button" aria-label="Undock" tabindex="-1">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M3 5.5V3h8v8H8.5M3 8.5V11h2.5M6 8l5-5"/></svg>
+      </button>
+      <button class="title-btn" type="button" aria-label="Close" tabindex="-1">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path stroke="currentColor" stroke-width="1.4" d="M2 2l8 8M10 2L2 10"/></svg>
+      </button>
+    </div>
+    <div class="body">
+      <p class="status" id="status">PTZ Pro 2 — Connected</p>
+      <select class="cameras" id="cameras" aria-label="Camera">
+        <option>PTZ Pro 2</option>
+        <option>PTZ Pro 2</option>
+      </select>
+      <div class="controls" id="controls">
+        <div class="row">
+          <span class="speed-label" title="How fast pan, tilt, zoom, and focus move while a button is held">Speed</span>
+          <input id="speed" type="range" min="1" max="10" value="5" title="How fast pan, tilt, zoom, and focus move while a button is held" />
+        </div>
+
+        <p class="section">Pan and tilt</p>
+        <label class="check"><input id="invert-pan" type="checkbox" /><span class="box"></span>Invert pan</label>
+        <label class="check"><input id="invert-tilt" type="checkbox" /><span class="box"></span>Invert tilt</label>
+        <div class="pad">
+          <button class="btn up" type="button" data-hold="up">Up</button>
+          <button class="btn left" type="button" data-hold="left">Left</button>
+          <button class="btn stop" type="button" id="stop">Stop</button>
+          <button class="btn right" type="button" data-hold="right">Right</button>
+          <button class="btn down" type="button" data-hold="down">Down</button>
+        </div>
+
+        <p class="section">Zoom</p>
+        <input id="zoom" type="range" min="0" max="100" value="40" aria-label="Zoom" />
+        <div class="row pair">
+          <button class="btn" type="button" data-zoom="-1" title="Zoom out">Wide</button>
+          <button class="btn" type="button" data-zoom="1" title="Zoom in">Tele</button>
+        </div>
+
+        <p class="section">Focus</p>
+        <label class="check"><input id="autofocus" type="checkbox" checked /><span class="box"></span>Autofocus</label>
+        <div class="row pair">
+          <button class="btn" id="near" type="button" title="Focus closer. Turn autofocus off to use this." disabled>Near</button>
+          <button class="btn" id="far" type="button" title="Focus farther. Turn autofocus off to use this." disabled>Far</button>
+        </div>
+
+        <p class="section">Home and presets</p>
+        <button class="btn" id="home" type="button">Home</button>
+        <div class="pad presets" id="presets">
+          <button class="btn" type="button" data-recall="1" title="Recall preset 1">1</button>
+          <button class="btn" type="button" data-recall="2" title="Recall preset 2">2</button>
+          <button class="btn" type="button" data-recall="3" title="Recall preset 3">3</button>
+          <button class="btn" type="button" data-save="1" title="Save the current position as preset 1">Save</button>
+          <button class="btn" type="button" data-save="2" title="Save the current position as preset 2">Save</button>
+          <button class="btn" type="button" data-save="3" title="Save the current position as preset 3">Save</button>
+        </div>
+        <p class="hint">Click a number to recall that preset. Save stores the current position on the camera.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="switcher" role="group" aria-label="Preview state">
+    <button type="button" data-state="connected" aria-pressed="true">Connected</button>
+    <button type="button" data-state="looking" aria-pressed="false">Looking</button>
+    <button type="button" data-state="missing" aria-pressed="false">Not connected</button>
+    <button type="button" id="two-cameras" aria-pressed="false">Two cameras</button>
+  </div>
+
+<script>
+  const statusEl = document.getElementById("status");
+  const controls = document.getElementById("controls");
+  const dock = document.getElementById("dock");
+  const speed = document.getElementById("speed");
+  const zoom = document.getElementById("zoom");
+  const autofocus = document.getElementById("autofocus");
+  const near = document.getElementById("near");
+  const far = document.getElementById("far");
+  let mode = "connected";
+  let statusTimer = 0;
+
+  function paintRange(input) {
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const value = Number(input.value);
+    const fill = max === min ? 0 : ((value - min) / (max - min)) * 100;
+    input.style.setProperty("--fill", fill + "%");
+  }
+
+  function connectedName() {
+    return mode === "connected" ? "PTZ Pro 2 — Connected" : statusEl.textContent;
+  }
+
+  function flash(text) {
+    window.clearTimeout(statusTimer);
+    statusEl.textContent = text;
+    statusTimer = window.setTimeout(() => {
+      if (mode === "connected") statusEl.textContent = "PTZ Pro 2 — Connected";
+    }, 900);
+  }
+
+  function setMode(next) {
+    mode = next;
+    controls.classList.toggle("is-off", next !== "connected");
+    const off = next !== "connected";
+    controls.querySelectorAll("button, input").forEach((el) => {
+      if (el.id === "near" || el.id === "far") return;
+      el.disabled = off;
+    });
+    syncFocus();
+    if (next === "looking") statusEl.textContent = "Looking for PTZ Pro 2...";
+    else if (next === "missing") statusEl.textContent = "PTZ Pro 2 is not connected";
+    else statusEl.textContent = "PTZ Pro 2 — Connected";
+    document.querySelectorAll("[data-state]").forEach((button) => {
+      button.setAttribute("aria-pressed", button.dataset.state === next ? "true" : "false");
+    });
+  }
+
+  function syncFocus() {
+    const manual = mode === "connected" && !autofocus.checked;
+    near.disabled = !manual;
+    far.disabled = !manual;
+  }
+
+  [speed, zoom].forEach((input) => {
+    paintRange(input);
+    input.addEventListener("input", () => paintRange(input));
+  });
+
+  autofocus.addEventListener("change", syncFocus);
+
+  document.querySelectorAll("[data-hold]").forEach((button) => {
+    const press = () => { if (!button.disabled) button.classList.add("held"); };
+    const release = () => button.classList.remove("held");
+    button.addEventListener("pointerdown", press);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointerleave", release);
+    button.addEventListener("pointercancel", release);
+  });
+
+  document.getElementById("stop").addEventListener("click", () => {
+    document.querySelectorAll(".held").forEach((button) => button.classList.remove("held"));
+  });
+
+  document.querySelectorAll("[data-zoom]").forEach((button) => {
+    let timer = 0;
+    const step = () => {
+      zoom.value = String(Math.min(100, Math.max(0, Number(zoom.value) + Number(button.dataset.zoom) * 4)));
+      paintRange(zoom);
+    };
+    const start = (event) => {
+      if (button.disabled) return;
+      button.classList.add("held");
+      step();
+      timer = window.setInterval(step, 150);
+      button.setPointerCapture(event.pointerId);
+    };
+    const stop = () => {
+      button.classList.remove("held");
+      window.clearInterval(timer);
+    };
+    button.addEventListener("pointerdown", start);
+    button.addEventListener("pointerup", stop);
+    button.addEventListener("pointercancel", stop);
+  });
+
+  document.querySelectorAll("[data-recall]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!button.disabled) flash("Recalled preset " + button.dataset.recall);
+    });
+  });
+
+  document.querySelectorAll("[data-save]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!button.disabled) flash("Saved preset " + button.dataset.save);
+    });
+  });
+
+  document.querySelectorAll("[data-state]").forEach((button) => {
+    button.addEventListener("click", () => setMode(button.dataset.state));
+  });
+
+  document.getElementById("two-cameras").addEventListener("click", (event) => {
+    const on = dock.classList.toggle("show-cameras");
+    event.currentTarget.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+</script>
+</body>
+</html>

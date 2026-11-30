@@ -4,7 +4,7 @@ OBS Studio dock for a Logitech PTZ Pro 2 (CC2900ep, USB `046D:085F`) plugged int
 
 OBS already shows the camera as a Video Capture Device. This plugin does not capture video. It sends pan, tilt, zoom, focus, home, and preset commands on the camera's USB control interface while the picture stays open.
 
-Pan and tilt keep moving while a direction is held and stop when it is released. Zoom is absolute, so the slider sets it directly. Home and presets 1–3 use the same Logitech commands as the remote: a click recalls a preset, and holding the button saves the current position on the camera.
+Pan and tilt keep moving while a direction is held and stop when it is released. Zoom is absolute, so the slider sets it directly. Home and presets 1–3 use the same Logitech commands as the remote. A numbered button recalls that preset. Save stores the current position on the camera.
 
 ## Build
 

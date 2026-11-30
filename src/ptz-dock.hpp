@@ -84,12 +84,9 @@ private:
 	QPushButton *focus_far_ = nullptr;
 	QCheckBox *invert_pan_ = nullptr;
 	QCheckBox *invert_tilt_ = nullptr;
-	QTimer *hold_timer_ = nullptr;
 	QTimer *zoom_timer_ = nullptr;
 
 	bool updating_ = false;
-	int pending_preset_ = 0;
-	bool preset_held_ = false;
 
 	std::mutex mutex_;
 	std::condition_variable cv_;
